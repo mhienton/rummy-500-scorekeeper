@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rummy 500 scorekeeper</title>
+<meta name="description" content="A score keeper for the card game Rummy 500. Players snap a photo of their cards, tap the cards in, type a total or say the scores out loud, and the app adds up each hand, keeps running totals to 500, and names the winner. It has a felt-green card-table look with a leaderboard, hand-by-hand score sheet, adjustable house rules and game stats.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#eef2ef,#0b1611);--panel:light-dark(#ffffff,#13241b);--ink:light-dark(#13201a,#e8efe9);--mute:light-dark(#5b6b62,#97a89e);
+--felt:light-dark(#0e5b3a,#0d4a30);--felt2:light-dark(#0a4a2f,#08331f);--red:light-dark(#c8102e,#ff5a6e);--line:light-dark(#d6dfd9,#24392d);
+--chip:light-dark(#f3f6f4,#1b3125);--gold:#f2c14e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.scroll{overflow-x:auto}
+header{background:var(--felt);color:#fff;background-image:radial-gradient(circle at 80% 0,#ffffff18,transparent 60%)}
+.top{max-width:900px;margin:auto;padding:14px 16px 0;display:flex;align-items:center;gap:12px}
+.top h1{font-size:clamp(28px,6vw,40px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.01em}
+.top svg{flex:none}
+nav{max-width:900px;margin:auto;padding:10px 16px 0;display:flex;gap:4px}
+nav button{background:none;border:0;color:#ffffffc0;padding:10px 16px;min-height:44px;border-radius:10px 10px 0 0;font-weight:600}
+nav button[aria-current=true]{background:var(--bg);color:var(--ink)}
+main{max-width:900px;margin:auto;padding:16px 16px 120px}
+h2{font-size:24px;line-height:1.1;margin:8px 0 12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.btn{min-height:44px;padding:10px 18px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-weight:600}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff}
+.btn.big{width:100%;font-size:19px;padding:16px;min-height:58px}
+.btn.felt{background:var(--felt);border-color:var(--felt);color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.mute{color:var(--mute);font-size:14px}
+input.tx{min-height:44px;font-size:16px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);width:100%}
+/* scoreboard */
+.board{background:var(--felt);color:#fff;border-radius:18px;padding:8px 16px;margin-bottom:14px}
+.pl{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:12px 0;border-bottom:1px solid #ffffff22}
+.pl:last-child{border:0}
+.pl .rk{font-weight:800;font-size:18px;opacity:.7}
+.pl .nm{font-weight:600;font-size:18px;overflow-wrap:anywhere}
+.pl .tot{font-weight:800;font-size:32px;line-height:1;text-align:right;font-variant-numeric:tabular-nums}
+.bar{grid-column:2/4;height:8px;background:#ffffff22;border-radius:9px;overflow:hidden}
+.bar i{display:block;height:100%;background:#fff;border-radius:9px}
+.pl.lead .bar i{background:var(--gold)}
+.pl small{grid-column:2/4;color:#ffffffb0;font-size:13px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:20px;background:#ffffff26;margin-left:6px;vertical-align:2px}
+.win{background:var(--gold);color:#2a1d00;border-radius:16px;padding:16px;margin-bottom:14px}
+.win h2{margin:0 0 4px}
+/* history */
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:13px;color:var(--mute);font-weight:600}
+tfoot td{font-weight:800;border:0}
+td.neg{color:var(--red)}
+td sup{font-size:10px;color:var(--felt);font-weight:800;margin-left:2px}
+:root td sup{color:light-dark(#0e5b3a,#6fd3a1)}
+.lnk{background:none;border:0;color:var(--red);font-weight:600;min-height:36px;padding:4px 6px}
+/* hand entry */
+.pc{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
+.pch{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pch h3{margin:0;font-size:21px;flex:1}
+.net{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+.outb{min-height:40px;border-radius:20px;border:1px solid var(--line);background:var(--chip);padding:6px 14px;font-weight:600;font-size:14px}
+.outb[aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#2a1d00}
+.sec{margin-top:12px;padding:12px;border-radius:12px;background:var(--chip)}
+.sech{display:flex;justify-content:space-between;align-items:baseline;font-weight:600}
+.sech b{font-size:22px;font-variant-numeric:tabular-nums}
+.sec-m .sech b{color:var(--red)}
+.tools{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;margin-top:8px}
+.tools .tx{background:var(--panel)}
+.ib{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-weight:600;font-size:15px}
+.ib.cam{background:var(--felt);border-color:var(--felt);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chp{min-height:38px;border-radius:8px;border:1px solid var(--line);background:var(--panel);padding:4px 10px;font-weight:600;font-size:15px}
+.chp .s{color:var(--red)}
+.chp .x{color:var(--mute);font-weight:400;margin-left:4px}
+.sec.typed .chips{opacity:.4}
+.pad{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px;margin-top:8px}
+.pad button{min-height:46px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font-weight:800;font-size:17px}
+.pad button small{display:block;font-size:10px;font-weight:600;color:var(--mute);line-height:1}
+.note{font-size:14px;margin-top:6px;color:var(--mute)}
+.note.busy{color:var(--ink);font-weight:600}
+.note.busy::before{content:"";display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;margin-right:8px;vertical-align:-1px;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.note.busy::before{animation:none}}
+.voice{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.mic[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.live{font-size:15px;flex-basis:100%}
+.foot{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+.foot .in{max-width:900px;margin:auto;display:flex;gap:10px;align-items:center}
+.foot .in .btn.pri{flex:1;font-size:18px;min-height:52px;line-height:1.2}.foot .in .btn.pri small{display:block;font-size:13px;font-weight:400;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* settings */
+.set{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:8px 14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.set:last-child{border:0}
+.set label b{display:block}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;grid-column:1/3}
+.seg button{flex:1;min-height:44px;border:0;background:var(--panel);font-weight:600}
+.seg button[aria-pressed=true]{background:var(--felt);color:#fff}
+.sw{width:26px;height:26px;accent-color:var(--felt);justify-self:end}
+.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}
+.stat div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.stat b{display:block;font-size:28px;line-height:1.1}
+.wb{display:grid;grid-template-columns:minmax(0,8em) minmax(0,1fr) 2.5em;gap:8px;align-items:center;margin:6px 0}
+.wb i{display:block;height:14px;border-radius:7px;background:var(--felt)}
+.wb span{overflow-wrap:anywhere}
+dialog{border:0;border-radius:16px;padding:20px;max-width:360px;background:var(--panel);color:var(--ink)}
+dialog::backdrop{background:#0008}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;z-index:9;max-width:90vw}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <svg width="54" height="44" viewBox="0 0 54 44" aria-hidden="true"><g stroke="#0a4a2f" stroke-width="1.2"><rect x="6" y="6" width="22" height="31" rx="3" fill="#fff" transform="rotate(-14 17 22)"/><rect x="16" y="4" width="22" height="31" rx="3" fill="#fff"/><rect x="26" y="6" width="22" height="31" rx="3" fill="#fff" transform="rotate(14 37 22)"/></g><text x="31" y="25" font-family="Archivo" font-weight="800" font-size="13" fill="#c8102e" transform="rotate(14 37 22)">A♥</text></svg>
+    <h1>Rummy 500</h1>
+  </div>
+  <nav id="nav"><button data-nav="game">Game</button><button data-nav="stats">Stats</button><button data-nav="rules">House rules</button></nav>
+</header>
+<main id="app"><p>Loading the score sheet…</p></main>
+<div id="foot"></div>
+<input type="file" id="file" accept="image/*" hidden>
+<dialog id="dlg"><p id="dlgMsg"></p><div class="row" style="justify-content:flex-end"><button class="btn" id="dlgNo">Cancel</button><button class="btn pri" id="dlgYes">OK</button></div></dialog>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+const KEY='rummy500.v1';
+const DEF={num:'five',ten:10,aceHigh:15,aceLow:5,aceHand:15,jokers:false,joker:15,target:500,bonus:0,matt10:false};
+const SUIT={H:'♥',D:'♦',C:'♣',S:'♠'};
+const RANKS=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+let S={settings:{...DEF},game:null,draft:null,past:[],setup:['',''],view:'game',savedAt:0};
+const busy={},openPad=new Set();
+let pendingPhoto=null,photoOK=false,dict=null,listening=false,voiceText='',voiceLive='',voiceMsg='';
+let saveT=null;
+
+/* ---------- storage ---------- */
+function adopt(j){if(!j||typeof j!=='object')return;S={...S,...j,settings:{...DEF,...(j.settings||{})}};if(!Array.isArray(S.past))S.past=[];if(!Array.isArray(S.setup))S.setup=['',''];}
+function save(){S.savedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+}
+const KKEY='rummy500.apikey';
+function apiKey(){try{return localStorage.getItem(KKEY)||''}catch(e){return ''}}
+let sdkP=null;
+function b64(blob){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]);fr.onerror=rej;fr.readAsDataURL(blob)})}
+async function askClaude(prompt,schema,blob,effort){
+  const key=apiKey();if(!key)throw{code:'nokey'};
+  sdkP??=import('https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.17.0/+esm');
+  let A;try{A=(await sdkP).default}catch(e){sdkP=null;throw{code:'offline'}}
+  const client=new A({apiKey:key,dangerouslyAllowBrowser:true});
+  const content=[];if(blob)content.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:await b64(blob)}});content.push({type:'text',text:prompt});
+  let msg;
+  try{msg=await client.beta.messages.create({model:'claude-opus-5-5',max_tokens:16000,betas:['server-side-fallback-2026-07-01'],fallbacks:'default',
+    output_config:{effort,format:{type:'json_schema',schema}},messages:[{role:'user',content}]})}
+  catch(e){if(e instanceof A.AuthenticationError||e instanceof A.PermissionDeniedError)throw{code:'badkey'};if(e instanceof A.RateLimitError)throw{code:'rate_limited'};if(e instanceof A.APIConnectionError)throw{code:'offline'};throw{code:'api',message:e?.message}}
+  if(msg.stop_reason==='refusal')throw{code:'refusal'};
+  return JSON.parse(msg.content.filter(b=>b.type==='text').map(b=>b.text).join(''));
+}
+const obj=(props)=>({type:'object',properties:props,required:Object.keys(props),additionalProperties:false});
+const CARD_SCHEMA=obj({cards:{type:'array',items:obj({r:{type:'string',enum:['A','2','3','4','5','6','7','8','9','10','J','Q','K','JK']},s:{type:'string',enum:['H','D','C','S','']},lo:{type:'boolean'}})},note:{type:'string'}});
+const VOICE_SCHEMA=obj({scores:{type:'array',items:obj({name:{type:'string'},plus:{type:'integer'},minus:{type:'integer'},out:{type:'boolean'}})}});
+function initSpeech(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;
+  let rec=null;
+  dict={start(){rec=new SR();rec.lang=navigator.language||'en-US';rec.interimResults=true;rec.continuous=true;
+      rec.onresult=e=>{let live='';for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)voiceText+=' '+t;else live+=t}voiceLive=live;updVoice()};
+      rec.onerror=e=>{voiceMsg=e.error==='not-allowed'?'Microphone is blocked. Allow it in your browser settings, or type the scores.':'';};
+      rec.onend=()=>{listening=false;voiceLive='';if(voiceText.trim())parseVoice();updVoice()};
+      rec.start();return Promise.resolve()},
+    stop(){try{rec?.stop()}catch(e){}return Promise.resolve()}};
+}
+function initCloud(){photoOK=!!apiKey();initSpeech();if(S.view==='hand')render()}
+/* ---------- scoring ---------- */
+const blankSec=()=>({cards:[],typed:''});
+function cv(c,hand){const s=S.settings;if(c.r==='JK')return +s.joker||0;if(c.r==='A')return +(hand?s.aceHand:(c.lo?s.aceLow:s.aceHigh))||0;if(c.r==='10'&&s.matt10)return 0;if(['10','J','Q','K'].includes(c.r))return +s.ten||0;return s.num==='face'?+c.r:5}
+function sv(sec,hand){if(sec.typed!==''&&sec.typed!=null)return Math.abs(parseInt(sec.typed,10))||0;return sec.cards.reduce((a,c)=>a+cv(c,hand),0)}
+function rowNet(pid){const r=S.draft.rows[pid];return sv(r.p,false)-sv(r.m,true)+(S.draft.out===pid?(+S.settings.bonus||0):0)}
+const fmt=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'0';
+function totals(){const t={};S.game.players.forEach(p=>t[p.id]=0);S.game.hands.forEach(h=>S.game.players.forEach(p=>t[p.id]+=h.rows[p.id]?.net||0));return t}
+function pname(id){return S.game.players.find(p=>p.id===id)?.name||''}
+function checkEnd(){
+  const g=S.game,t=totals(),target=+S.settings.target||500;
+  const max=Math.max(...g.players.map(p=>t[p.id])),top=g.players.filter(p=>t[p.id]===max);
+  g.winner=null;g.tie=false;
+  if(g.hands.length&&max>=target){if(top.length===1)g.winner=top[0].id;else g.tie=true}
+  S.past=S.past.filter(x=>x.id!==g.id);
+  if(g.winner){let best={name:'',net:-1e9};g.hands.forEach(h=>g.players.forEach(p=>{const n=h.rows[p.id]?.net??0;if(n>best.net)best={name:p.name,net:n}}));
+    S.past.unshift({id:g.id,date:g.started,players:g.players.map(p=>({name:p.name,total:t[p.id]})),winner:top[0].name,best,hands:g.hands.length});S.past=S.past.slice(0,200)}
+}
+
+/* ---------- dialogs ---------- */
+function ask(msg,yes='OK',no='Cancel'){return new Promise(res=>{const d=$('#dlg');$('#dlgMsg').textContent=msg;$('#dlgYes').textContent=yes;$('#dlgNo').textContent=no;
+  const done=v=>{d.close();$('#dlgYes').onclick=$('#dlgNo').onclick=null;res(v)};$('#dlgYes').onclick=()=>done(true);$('#dlgNo').onclick=()=>done(false);
+  try{d.showModal()}catch(e){res(true)}})}
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),2600)}
+
+/* ---------- views ---------- */
+const camSvg='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+const micSvg='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+
+function render(){
+  document.querySelectorAll('[data-nav]').forEach(b=>b.setAttribute('aria-current',String(b.dataset.nav===S.view||(S.view==='hand'||S.view==='setup')&&b.dataset.nav==='game')));
+  const v=S.view==='game'&&!S.game?'setup':S.view;
+  $('#app').innerHTML=({setup:vSetup,game:vGame,hand:vHand,stats:vStats,rules:vRules}[v]||vGame)();
+  $('#foot').innerHTML=v==='hand'?footHand():'';
+  if(v==='hand')updFoot();
+}
+
+function vSetup(){
+  const names=S.setup.length>=2?S.setup:['',''];
+  return `<h2>Who's playing?</h2>
+  <div class="card">
+    ${names.map((n,i)=>`<div class="row" style="margin-bottom:8px"><input class="tx" id="pn${i}" data-pn="${i}" placeholder="Player ${i+1}" value="${esc(n)}" autocomplete="off" style="flex:1">${names.length>2?`<button class="ib" data-rmp="${i}" aria-label="Remove player ${i+1}">Remove</button>`:''}</div>`).join('')}
+    ${names.length<6?'<button class="btn" data-act="addp">Add player</button>':''}
+    <p class="mute">First to ${esc(S.settings.target)} wins. Number cards count ${S.settings.num==='face'?'face value':'5'}, 10s and faces ${esc(S.settings.ten)}, aces ${esc(S.settings.aceHigh)}. Change these under House rules.</p>
+  </div>
+  <button class="btn pri big" data-act="start">Start game</button>`;
+}
+
+function vGame(){
+  const g=S.game,t=totals(),target=+S.settings.target||500;
+  const order=[...g.players].sort((a,b)=>t[b.id]-t[a.id]);const max=t[order[0].id];
+  const dealer=g.players[g.dealer%g.players.length];
+  let h='';
+  if(g.winner)h+=`<div class="win"><h2>${esc(pname(g.winner))} wins with ${t[g.winner]}</h2><p style="margin:0 0 12px">After ${g.hands.length} hands.</p><div class="row"><button class="btn felt" data-act="rematch">Rematch, same players</button><button class="btn" data-act="newgame">New players</button></div></div>`;
+  else if(g.tie)h+=`<div class="win"><h2>Tied at ${max}</h2><p style="margin:0">Two or more players passed ${target} with the same score. Play another hand to break the tie.</p></div>`;
+  if(S.settings.matt10)h+=`<p class="mute">Matt mode is on: 10s don't exist.</p>`;
+  h+=`<div class="board">${order.map((p,i)=>{const v=t[p.id],pct=Math.max(0,Math.min(100,v/target*100));const need=target-v;
+    return `<div class="pl ${v===max&&v>0?'lead':''}"><span class="rk">${i+1}</span><span class="nm">${esc(p.name)}${p.id===dealer.id&&!g.winner?'<span class="tag">deals</span>':''}</span><span class="tot">${v<0?'−'+Math.abs(v):v}</span><div class="bar"><i style="width:${pct}%"></i></div><small>${need>0?need+' to go':'past '+target}</small></div>`}).join('')}</div>`;
+  if(!g.winner)h+=`<button class="btn pri big" data-act="hand">Score hand ${g.hands.length+1}</button>
+    <div class="row" style="margin:10px 0 18px"><label class="mute" for="dealerSel">Dealer</label><select id="dealerSel" class="tx" style="width:auto">${g.players.map((p,i)=>`<option value="${i}" ${i===g.dealer%g.players.length?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div>`;
+  h+=`<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Score sheet</h2>${g.hands.length?'<button class="lnk" data-act="undo">Undo last hand</button>':''}</div>`;
+  if(!g.hands.length)h+='<p class="mute">No hands yet. Scores for each hand show up here, and you can tap Edit to fix a mistake.</p>';
+  else h+=`<div class="scroll"><table id="hist"><thead><tr><th>Hand</th>${g.players.map(p=>`<th>${esc(p.name)}</th>`).join('')}<th></th></tr></thead><tbody>
+    ${g.hands.map((hd,i)=>`<tr><td>${i+1}</td>${g.players.map(p=>{const n=hd.rows[p.id]?.net||0;return `<td class="${n<0?'neg':''}">${fmt(n)}${hd.out===p.id?'<sup title="went out">OUT</sup>':''}</td>`}).join('')}<td><button class="lnk" data-edit="${i}">Edit</button></td></tr>`).join('')}
+    </tbody><tfoot><tr><td>Total</td>${g.players.map(p=>`<td>${t[p.id]}</td>`).join('')}<td></td></tr></tfoot></table></div>`;
+  h+=`</div><div class="row"><button class="btn" data-act="newgame">${g.winner?'New game':'Quit and start over'}</button></div>`;
+  return h;
+}
+
+function secHTML(pid,k){
+  const sec=S.draft.rows[pid][k],hand=k==='m',key=pid+'|'+k,v=sv(sec,hand);
+  const groups=[];sec.cards.forEach((c,i)=>{const g=c.r+(c.lo?'lo':'');let x=groups.find(z=>z.g===g);if(!x)groups.push(x={g,c,idx:[]});x.idx.push(i)});
+  const order=['JK','A','K','Q','J','10','9','8','7','6','5','4','3','2'];groups.sort((a,b)=>order.indexOf(a.c.r)-order.indexOf(b.c.r));
+  const chips=groups.map(x=>{const suits=x.idx.map(i=>SUIT[sec.cards[i].s]||'').join('');const lab=x.c.r==='JK'?'Joker':x.c.r+(x.c.lo?' low':'');
+    return `<button class="chp" data-rm="${key}|${x.idx[x.idx.length-1]}" aria-label="Remove one ${esc(lab)}">${esc(lab)}${suits?` <span class="s">${suits}</span>`:''}${x.idx.length>1?' ×'+x.idx.length:''} <span class="x">×</span></button>`}).join('');
+  const padKeys=[...RANKS.filter(r=>!(r==='10'&&S.settings.matt10)).map(r=>[r,'']),...(hand?[]:[['A','lo']]),...(S.settings.jokers?[['JK','']]:[])];
+  const pad=openPad.has(key)?`<div class="pad">${padKeys.map(([r,lo])=>`<button data-add="${key}|${r}|${lo}">${r==='JK'?'Jkr':r}<small>${lo?'low':cv({r,lo:!!lo},hand)}</small></button>`).join('')}</div>`:'';
+  const b=busy[key];
+  return `<div class="sec sec-${k} ${sec.typed!==''?'typed':''}" id="s-${key.replace('|','-')}">
+    <div class="sech"><span>${hand?'Left in hand':'Laid down'}</span><b id="v-${pid}-${k}">${hand?(v?'−'+v:'0'):(v?'+'+v:'0')}</b></div>
+    <div class="tools">
+      ${photoOK?`<button class="ib cam" data-photo="${key}">${camSvg}Photo</button>`:''}
+      <input class="tx" id="t-${pid}-${k}" data-typed="${key}" inputmode="numeric" pattern="[0-9]*" placeholder="Type total" value="${esc(sec.typed)}" aria-label="${hand?'Points left in hand':'Points laid down'} total" style="${photoOK?'':'grid-column:1/3'}">
+      <button class="ib" data-pad="${key}" aria-expanded="${openPad.has(key)}">Tap cards</button>
+    </div>
+    ${chips?`<div class="chips">${chips}</div>`:''}
+    ${b?`<div class="note ${b.busy?'busy':''}">${esc(b.msg)}</div>`:''}
+    ${pad}
+  </div>`;
+}
+function pcHTML(p){const n=rowNet(p.id);
+  return `<section class="pc" id="pc-${p.id}"><div class="pch"><h3>${esc(p.name)}</h3><button class="outb" data-out="${p.id}" aria-pressed="${S.draft.out===p.id}">Went out${+S.settings.bonus?` +${+S.settings.bonus}`:''}</button><span class="net" id="n-${p.id}">${fmt(n)}</span></div>${secHTML(p.id,'p')}${secHTML(p.id,'m')}</section>`}
+
+function vHand(){
+  const g=S.game,ed=S.draft.editing;const num=ed!=null?ed+1:g.hands.length+1;
+  const dealer=g.players[g.dealer%g.players.length];
+  return `<div class="row" style="justify-content:space-between"><h2>${ed!=null?'Edit':'Score'} hand ${num}</h2>${ed==null?`<span class="mute">${esc(dealer.name)} dealt</span>`:''}</div>
+  <p class="mute" style="margin-top:0">For each player: take a photo, type the total, or tap in the cards. Laid-down cards count for you, cards left in hand count against you.</p>
+  ${dict?`<div class="voice card" id="voice"></div>`:''}
+  ${photoOK?'':`<p class="mute">Want to score from a photo? Add a Claude API key under <button class="lnk" data-nav="rules" style="padding:0;min-height:0">House rules</button>.</p>`}
+  ${g.players.map(pcHTML).join('')}`;
+}
+function footHand(){return `<div class="foot"><div class="in"><button class="btn" data-act="cancel">Cancel</button><button class="btn pri" data-act="savehand" id="saveBtn">Save hand</button></div></div>`}
+function updFoot(){const b=$('#saveBtn');if(!b)return;b.innerHTML='Save hand<small>'+esc(S.game.players.map(p=>p.name.split(' ')[0]+' '+fmt(rowNet(p.id))).join(' · '))+'</small>';updVoice()}
+function updNums(pid){const r=S.draft.rows[pid];const a=sv(r.p,false),m=sv(r.m,true);
+  const vp=$('#v-'+pid+'-p'),vm=$('#v-'+pid+'-m'),n=$('#n-'+pid);if(vp)vp.textContent=a?'+'+a:'0';if(vm)vm.textContent=m?'−'+m:'0';if(n)n.textContent=fmt(rowNet(pid));
+  ['p','m'].forEach(k=>$('#s-'+pid+'-'+k)?.classList.toggle('typed',r[k].typed!==''));updFoot()}
+function rerenderPC(pid){const p=S.game.players.find(x=>x.id===pid),el=$('#pc-'+pid);if(p&&el){el.outerHTML=pcHTML(p);updFoot()}}
+function updVoice(){const v=$('#voice');if(!v)return;
+  v.innerHTML=`<button class="ib mic" data-act="mic" aria-pressed="${listening}">${micSvg}${listening?'Done talking':'Say the scores'}</button>
+  <span class="mute">${listening?'Listening…':'Try: “Sam laid down 85, holding 15. Alex went out with 60.”'}</span>
+  ${(voiceText||voiceLive||voiceMsg)?`<div class="live">${esc((voiceText+' '+voiceLive).trim()||voiceMsg)}</div>`:''}`}
+
+function vStats(){
+  const P=S.past;if(!P.length)return `<h2>Stats</h2><div class="card"><p class="mute" style="margin:0">Finish a game and the results show up here: wins per player, best hands and past games.</p></div>`;
+  const wins={};P.forEach(g=>{wins[g.winner]=(wins[g.winner]||0)+1;g.players.forEach(p=>wins[p.name]??=0)});
+  const ws=Object.entries(wins).sort((a,b)=>b[1]-a[1]);const top=Math.max(1,ws[0][1]);
+  const best=P.reduce((a,g)=>g.best&&g.best.net>a.net?g.best:a,{name:'',net:-1e9});
+  const hi=P.reduce((a,g)=>{g.players.forEach(p=>{if(p.total>a.total)a={name:p.name,total:p.total}});return a},{name:'',total:-1e9});
+  return `<h2>Stats</h2>
+  <div class="stat"><div><b>${P.length}</b><span class="mute">games finished</span></div><div><b>${esc(ws[0][0])}</b><span class="mute">most wins (${ws[0][1]})</span></div>
+  <div><b>${best.net}</b><span class="mute">best hand, ${esc(best.name)}</span></div><div><b>${hi.total}</b><span class="mute">highest final, ${esc(hi.name)}</span></div></div>
+  <div class="card"><h2 style="font-size:19px">Wins</h2>${ws.map(([n,w])=>`<div class="wb"><span>${esc(n)}</span><div><i style="width:${Math.max(2,w/top*100)}%"></i></div><b>${w}</b></div>`).join('')}</div>
+  <div class="card"><h2 style="font-size:19px">Past games</h2><div class="scroll"><table><thead><tr><th>Date</th><th style="text-align:left">Winner</th><th style="text-align:left">Final scores</th><th>Hands</th></tr></thead><tbody>
+  ${P.map(g=>`<tr><td>${esc(g.date)}</td><td style="text-align:left">${esc(g.winner)}</td><td style="text-align:left">${g.players.map(p=>esc(p.name)+' '+p.total).join(', ')}</td><td>${g.hands}</td></tr>`).join('')}</tbody></table></div></div>
+  <button class="btn" data-act="clearstats">Clear stats</button>`;
+}
+
+function vRules(){
+  const s=S.settings;const num=(k,lab,sub)=>`<div class="set"><label for="set-${k}"><b>${lab}</b><span class="mute">${sub}</span></label><input class="tx" type="number" inputmode="numeric" id="set-${k}" data-set="${k}" value="${esc(s[k])}"></div>`;
+  return `<h2>House rules</h2><p class="mute">Everyone plays Rummy 500 a little differently. Set your table's rules here. Changes apply to hands scored from now on; saved hands keep their scores.</p>
+  <div class="card">
+    <div class="set"><label for="set-matt"><b>Matt mode</b>${s.matt10?`<span class="mute">10s don't exist. They're worth 0 points.</span>`:''}</label><input type="checkbox" class="sw" id="set-matt" data-matt ${s.matt10?'checked':''}></div>
+    <div class="set" style="grid-template-columns:1fr"><label><b>Number cards, 2 to 9</b><span class="mute">Most tables count them 5 each. Some count face value.</span></label>
+      <div class="seg"><button data-num="five" aria-pressed="${s.num==='five'}">5 points each</button><button data-num="face" aria-pressed="${s.num==='face'}">Face value</button></div></div>
+    ${num('ten',S.settings.matt10?'J, Q, K':'10, J, Q, K','Points for each '+(S.settings.matt10?'':'ten and ')+'face card')}
+    ${num('aceHigh','Ace (high)','In a set of aces or a Q-K-A run')}
+    ${num('aceLow','Ace (low)','In an A-2-3 run. Some tables use 5, some 1, some 15')}
+    ${num('aceHand','Ace left in hand','Penalty when you are caught holding one')}
+    <div class="set"><label for="set-jk"><b>Play with jokers</b><span class="mute">Adds a joker key to the card pad</span></label><input type="checkbox" class="sw" id="set-jk" data-jk ${s.jokers?'checked':''}></div>
+    ${s.jokers?num('joker','Joker','Points for each joker'):''}
+    ${num('target','Winning score','First to reach it wins. If two pass it in the same hand, the higher score wins')}
+    ${num('bonus','Going-out bonus','Extra points for the player who goes out. 0 for none')}
+  </div>
+  <button class="btn" data-act="resetrules">Reset to standard rules</button>
+  <h2 style="margin-top:28px">Photo scoring</h2>
+  <div class="card">
+    <p style="margin-top:0">To read cards from a photo, this page needs a Claude API key. Without one, typing and tapping cards still work.</p>
+    <p class="mute">Get a key at console.anthropic.com (API keys). Each photo costs about a cent or two. The key is saved only on this phone, in this browser, and is sent only to Anthropic.</p>
+    <label for="apikey"><b>Claude API key</b></label>
+    <div class="row" style="margin-top:6px"><input class="tx" type="password" id="apikey" autocomplete="off" placeholder="sk-ant-..." value="${esc(apiKey())}" style="flex:1"><button class="btn felt" data-act="savekey">Save key</button></div>
+    <p class="mute" id="keyState">${apiKey()?'Photo scoring is on.':'Photo scoring is off.'}</p>
+    ${apiKey()?'<button class="lnk" data-act="clearkey">Remove key from this phone</button>':''}
+  </div>`;
+}
+
+/* ---------- actions ---------- */
+function newDraft(){const rows={};S.game.players.forEach(p=>rows[p.id]={p:blankSec(),m:blankSec()});S.draft={editing:null,out:null,rows};for(const k in busy)delete busy[k];openPad.clear();voiceText=voiceLive=voiceMsg=''}
+function startGame(names){const d=new Date();S.game={id:uid(),started:d.toLocaleDateString(),players:names.map(n=>({id:uid(),name:n})),hands:[],dealer:0,winner:null,tie:false};S.draft=null;S.view='game';save();render()}
+
+async function act(a,el){
+  const g=S.game;
+  if(a==='addp'){S.setup.push('');render();$('#pn'+(S.setup.length-1))?.focus();}
+  else if(a==='start'){const names=S.setup.map(s=>s.trim()).filter(Boolean);if(names.length<2){toast('Add at least two players');return}
+    if(new Set(names.map(n=>n.toLowerCase())).size!==names.length){toast('Give each player a different name');return}startGame(names)}
+  else if(a==='hand'){newDraft();S.view='hand';save();render();scrollTo(0,0)}
+  else if(a==='cancel'){if(dirty()&&!await ask('Throw away the scores you entered for this hand?','Discard'))return;S.draft=null;S.view='game';save();render()}
+  else if(a==='savehand'){
+    const rows={};g.players.forEach(p=>{const r=S.draft.rows[p.id];rows[p.id]={plus:sv(r.p,false),minus:sv(r.m,true),net:rowNet(p.id),p:r.p,m:r.m}});
+    const hand={rows,out:S.draft.out,t:Date.now()};
+    if(S.draft.editing!=null){hand.dealer=g.hands[S.draft.editing].dealer;g.hands[S.draft.editing]=hand}
+    else{hand.dealer=g.dealer;g.hands.push(hand);g.dealer=(g.dealer+1)%g.players.length}
+    const was=g.winner;S.draft=null;S.view='game';checkEnd();save();render();scrollTo(0,0);
+    if(g.winner&&!was)toast(pname(g.winner)+' wins!');else toast('Hand saved')}
+  else if(a==='undo'){if(!await ask('Remove the last hand from the score sheet?','Remove'))return;const h=g.hands.pop();if(h&&h.dealer!=null)g.dealer=h.dealer;checkEnd();save();render()}
+  else if(a==='rematch'){startGame(g.players.map(p=>p.name))}
+  else if(a==='newgame'){if(!g.winner&&g.hands.length&&!await ask('Quit this game? Its scores will be lost.','Quit'))return;S.setup=g.players.map(p=>p.name);S.game=null;S.view='game';save();render()}
+  else if(a==='clearstats'){if(!await ask('Clear all past games and stats?','Clear'))return;S.past=[];save();render()}
+  else if(a==='resetrules'){S.settings={...DEF};save();render();toast('Standard rules restored')}
+  else if(a==='mic')toggleMic();
+  else if(a==='savekey'){const v=$('#apikey').value.trim();try{v?localStorage.setItem(KKEY,v):localStorage.removeItem(KKEY)}catch(e){}photoOK=!!v;render();toast(v?'Key saved. Photo scoring is on.':'Photo scoring is off.')}
+  else if(a==='clearkey'){try{localStorage.removeItem(KKEY)}catch(e){}photoOK=false;render();toast('Key removed')}
+}
+function dirty(){return S.draft&&Object.values(S.draft.rows).some(r=>r.p.cards.length||r.m.cards.length||r.p.typed!==''||r.m.typed!=='')}
+
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  if(d.nav){S.view=d.nav==='game'?(S.draft&&S.game?'hand':'game'):d.nav;save();render();return}
+  if(d.act){act(d.act,t);return}
+  if(d.rmp!=null){S.setup.splice(+d.rmp,1);save();render();return}
+  if(d.edit!=null){const i=+d.edit,h=S.game.hands[i];const rows={};S.game.players.forEach(p=>{const r=h.rows[p.id];rows[p.id]={p:r?.p?structuredClone(r.p):{cards:[],typed:String(r?.plus??'')},m:r?.m?structuredClone(r.m):{cards:[],typed:String(r?.minus??'')}}});
+    S.draft={editing:i,out:h.out,rows};openPad.clear();S.view='hand';save();render();scrollTo(0,0);return}
+  if(d.out){S.draft.out=S.draft.out===d.out?null:d.out;document.querySelectorAll('[data-out]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.out===S.draft.out)));S.game.players.forEach(p=>updNums(p.id));save();return}
+  if(d.pad){openPad.has(d.pad)?openPad.delete(d.pad):openPad.add(d.pad);rerenderPC(d.pad.split('|')[0]);return}
+  if(d.add){const [pid,k,r,lo]=d.add.split('|');const sec=S.draft.rows[pid][k];sec.cards.push({r,s:'',lo:!!lo});sec.typed='';save();rerenderPC(pid);return}
+  if(d.rm){const [pid,k,i]=d.rm.split('|');S.draft.rows[pid][k].cards.splice(+i,1);save();rerenderPC(pid);return}
+  if(d.photo){pendingPhoto=d.photo;const f=$('#file');f.value='';f.click();return}
+  if(d.num){S.settings.num=d.num;save();render();return}
+});
+document.addEventListener('input',e=>{
+  const t=e.target,d=t.dataset;
+  if(d.pn!=null){S.setup[+d.pn]=t.value;save()}
+  else if(d.typed){const [pid,k]=d.typed.split('|');const v=t.value.replace(/[^\d]/g,'');if(v!==t.value)t.value=v;S.draft.rows[pid][k].typed=v;save();updNums(pid)}
+  else if(d.set){const n=parseInt(t.value,10);if(!isNaN(n)){S.settings[d.set]=n;save()}}
+});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.id==='dealerSel'){S.game.dealer=+t.value;save();render()}
+  else if(t.dataset.matt!=null){S.settings.matt10=t.checked;save();render();toast(t.checked?"Matt mode on: 10s don't exist":'Matt mode off')}
+  else if(t.dataset.jk!=null){S.settings.jokers=t.checked;save();render()}
+  else if(t.id==='file'&&t.files[0]&&pendingPhoto){readPhoto(pendingPhoto,t.files[0]);pendingPhoto=null}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset?.pn!=null){e.preventDefault();act('start')}});
+
+/* ---------- photo reading ---------- */
+async function shrink(file){
+  let src;try{src=await createImageBitmap(file)}catch(e){src=await new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=URL.createObjectURL(file)})}
+  const w=src.width,h=src.height,k=Math.min(1,1568/Math.max(w,h));const c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
+  c.getContext('2d').drawImage(src,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,'image/jpeg',.86));
+}
+function photoPrompt(hand){return `You are reading playing cards in a photo for a Rummy 500 score keeper. The photo shows the cards one player ${hand?'was still holding in their hand at the end of the round, spread out face up':'has laid down on the table in melds (sets of the same rank and runs of one suit), including cards laid off on other melds'}.
+List every face-up card you can see, exactly once each. Where cards overlap, read the corner index. Ignore face-down cards and card backs.${hand?'':' For an ace that sits in a run with a 2 (A-2-3...), set "lo" to true; otherwise false.'}${S.settings.jokers?' Jokers use r "JK" and s "".':' This game has no jokers.'}
+Reply with JSON only, in this form: {"cards":[{"r":"A","s":"S","lo":false}],"note":""}
+r is one of A,2,3,4,5,6,7,8,9,10,J,Q,K${S.settings.jokers?',JK':''}. s is H, D, C or S. "note" is one short sentence about anything you could not read clearly, or "" if all is clear. If you see no cards, return an empty list and say so in note.`}
+async function readPhoto(key,file){
+  const [pid,k]=key.split('|');busy[key]={busy:1,msg:'Reading cards…'};rerenderPC(pid);
+  try{
+    const blob=await shrink(file);
+    const res=await askClaude(photoPrompt(k==='m'),CARD_SCHEMA,blob,'high');
+    const ok=new Set([...RANKS,'JK']);const cards=(Array.isArray(res?.cards)?res.cards:[]).map(c=>({r:String(c?.r??'').toUpperCase().replace(/^1$/,'10').replace(/^T$/,'10'),s:String(c?.s??'').toUpperCase().slice(0,1),lo:!!c?.lo&&k==='p'})).filter(c=>ok.has(c.r)).map(c=>({...c,s:SUIT[c.s]?c.s:''}));
+    if(!S.draft)return;const sec=S.draft.rows[pid][k];sec.cards=cards;sec.typed='';
+    const note=typeof res?.note==='string'?res.note.slice(0,200):'';
+    busy[key]={msg:cards.length?`Found ${cards.length} card${cards.length>1?'s':''}. Check them: tap a card to remove it, or use Tap cards to add one it missed.${note?' '+note:''}`:(note||'No cards found. Try again with the cards spread out, or type the total.')};
+    save();
+  }catch(err){busy[key]={msg:({nokey:'Add a Claude API key under House rules to read photos.',badkey:'The Claude API key was not accepted. Check it under House rules.',rate_limited:'Too many photos at once. Wait a moment and try again.',offline:'No internet connection. Type the total or tap the cards instead.'})[err?.code]||"Couldn't read that photo. Spread the cards out and try again, or type the total."}}
+  if(S.view==='hand')rerenderPC(pid);
+}
+
+/* ---------- voice ---------- */
+function toggleMic(){
+  if(!dict)return;
+  if(listening){dict.stop().catch(()=>{});return}
+  voiceText='';voiceLive='';voiceMsg='';
+  try{dict.start()}catch(err){voiceMsg='Could not start listening. Try again.';listening=false;updVoice();return}
+  listening=true;updVoice();
+}
+async function parseVoice(){
+  const text=voiceText.trim();voiceText='';if(!text||!S.draft)return;
+  voiceMsg='Working out the scores from: “'+text+'”';updVoice();
+  const players=S.game.players;let list=null;
+  try{if(apiKey()){const r=await askClaude(`Players in this Rummy 500 game: ${players.map(p=>JSON.stringify(p.name)).join(', ')}.
+Someone read out scores for one hand. Transcript: ${JSON.stringify(text)}
+For each player mentioned, give the points of cards they laid down ("plus") and the points of cards left in their hand ("minus"), both as positive whole numbers. If only one number is said for a player, it is what they laid down, unless they say they are holding it, stuck with it or minus it. If they went out, set "out" to true. Match names loosely (nicknames, mishearings) to the player list and use the exact name from the list.
+Reply with JSON only: {"scores":[{"name":"","plus":0,"minus":0,"out":false}]}`,VOICE_SCHEMA,null,'low');list=Array.isArray(r?.scores)?r.scores:null}}catch(e){}
+  if(!list){list=[];players.forEach(p=>{const m=new RegExp(p.name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\D*?(\\d+)(?:\\D+?(\\d+))?','i').exec(text);if(m)list.push({name:p.name,plus:+m[1],minus:+(m[2]||0)})})}
+  let n=0;list.forEach(s=>{const p=players.find(x=>x.name.toLowerCase()===String(s?.name||'').toLowerCase());if(!p)return;const r=S.draft.rows[p.id];
+    const pl=Math.abs(parseInt(s.plus,10))||0,mi=Math.abs(parseInt(s.minus,10))||0;r.p.typed=String(pl);r.m.typed=String(mi);if(s.out)S.draft.out=p.id;n++});
+  voiceMsg=n?`Filled in ${n} player${n>1?'s':''} from: “${text}”. Check the numbers below.`:`Couldn't match any player names in: “${text}”. Try again, saying each name.`;
+  save();if(S.view==='hand'){S.game.players.forEach(p=>rerenderPC(p.id));document.querySelectorAll('[data-out]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.out===S.draft.out)))}updVoice();
+}
+
+
+/* ---------- boot ---------- */
+function start(d){try{adopt(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+  if(d&&d.savedAt&&d.savedAt>=(S.savedAt||0))adopt(d);
+  if(S.view==='hand'&&!S.draft)S.view='game';
+  render();initCloud();}
+start({});
+}
+</script>
+</body>
+</html>
